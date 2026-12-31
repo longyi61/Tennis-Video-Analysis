@@ -33,10 +33,17 @@ function toast(str){
   timer=setTimeout(()=>$('toast').hidden=true,3400)
 }
 async function status(){
-  if(!['localhost','127.0.0.1'].includes(location.hostname))return
-  try{const response=await fetch('/api/status');if(response.ok)env=await response.json()}catch{env={token:'',codex:'offline'}}
-  $('statusDot').className=env.codex==='ready'?'ready':''
-  $('account').title=env.codex==='ready'?'本机 Codex 已登录':'查看 Codex 连接'
+  const offline={token:'',codex:'offline'}
+  try{
+    const response=['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/api/status')
+    env=response.ok?await response.json():offline
+  }catch{env=offline}
+  const ready=env.codex==='ready'
+  const label=(env.token&&env.vision?'本地分析可用':env.token?'本地分析受限':'本地服务未连接')+' · '+(ready?'AI 教练已连接':'AI 教练未连接')
+  $('statusDot').className=ready?'ready':''
+  $('accountLabel').textContent=label
+  $('account').title=label+'（查看 Codex 连接）'
+  $('account').setAttribute('aria-label',$('account').title)
 }
 async function post(path,data,signal){
   const r=await fetch('/api/'+path,{method:'POST',headers:{'X-Swing-Token':env.token},body:data,signal})
@@ -735,21 +742,24 @@ const stateText={
   ready:'已连接本机登录的 ChatGPT 账号',
   missing:'未找到本机 Codex CLI',
   account:'请使用已登录 ChatGPT 的本机 Codex',
-  'signed-out':'当前 Codex 未登录',
+  'signed-out':'Codex 未登录。上传视频、分析动作和查看球路无需登录，使用 AI 教练时再登录即可。',
   version:'当前 Codex 版本缺少本工具所需的运行选项',
   offline:'未连接本机服务。请双击项目内的「启动网球分析.command」'
 }
 async function account(){
-  modal('我的 Codex','<div class="box row">'+icon('Codex',25)+'<b id="connectionState">'+stateText[env.codex]+'</b></div>'+
+  modal('本地分析与 AI 教练','<div class="box row">'+icon('Codex',25)+'<b id="connectionState">'+$('accountLabel').textContent+'</b></div>'+
+    '<p id="connectionDetail" class="bodyCopy">'+stateText[env.codex]+'</p>'+
     '<div class="detail">'+heading('个人账号','使用这台电脑上已登录的 Codex CLI，无需在网页填写密钥。请在自己的电脑及账号下使用。')+
     heading('发送范围','每次先预览当前挥拍的关键帧、击球设置和测量值。确认后由本机 Codex 发送至 OpenAI 处理，会使用你的账号额度。完整视频和音频不会作为附件提交。')+
     heading('如何使用','上传视频，逐帧校准触球时刻，再选择「AI 教练」。你可以针对击球点、步法或随挥获取建议。')+'</div>',
     button('checkAccount','刷新状态','light')+button('ask',!$('courtPage').hidden?'球路复盘':session.demo?'上传视频':'AI 教练'))
   const state=$('connectionState')
+  const detail=$('connectionDetail')
   $('checkAccount').onclick=account
   $('ask').onclick=()=>{dialog.close();if(!$('courtPage').hidden)Court.coach();else if(session.demo)$('upload').click();else coach()}
   await status()
-  state.textContent=stateText[env.codex]
+  state.textContent=$('accountLabel').textContent
+  detail.textContent=stateText[env.codex]
 }
 $('account').onclick=account
 function photoGrid(items){
