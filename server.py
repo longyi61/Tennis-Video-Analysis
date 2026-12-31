@@ -16,10 +16,13 @@ import webbrowser
 
 from backend import media, coach, highlights
 
-STATIC = {"index.html", "app.js", "analysis.js", "icons.js", "style.css", "assets/logo.svg"}
-STATIC.update({"flight.js", "court.js", "court.css", "assets/court-demo.mp4"})
-STATIC.update({"court-fit.js", "rally.js", "overview.js", "overview.css"})
-STATIC.update({"footwork.js", "playbook.js", "playbook.css", "clips.js"})
+WEB = media.ROOT / "web"
+STATIC = {"index.html", "assets/logo.svg", "assets/court-demo.mp4"}
+STATIC.update(f"js/{name}.js" for name in (
+    "app", "analysis", "icons", "flight", "court", "court-fit", "rally",
+    "overview", "footwork", "playbook", "clips", "diagnosis", "review",
+))
+STATIC.update(f"css/{name}.css" for name in ("style", "court", "overview", "playbook", "review"))
 STATIC.update(f"assets/phase-{i}.jpg" for i in range(6))
 TOKEN = secrets.token_urlsafe(32)
 PROCESSING = threading.BoundedSemaphore(2)
@@ -53,9 +56,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/status":
             return self.reply({"token": TOKEN, "codex": coach.status(), "vision": media.POSE.exists()})
         name = path[1:] or "index.html"
-        if name not in STATIC or not (media.ROOT / name).is_file():
+        if name not in STATIC or not (WEB / name).is_file():
             return self.send_error(404)
-        raw = (media.ROOT / name).read_bytes()
+        raw = (WEB / name).read_bytes()
         self.respond(mimetypes.guess_type(name)[0], len(raw))
         self.wfile.write(raw)
 
@@ -139,7 +142,7 @@ def prepare_runtime(check=False):
     if missing:
         raise SystemExit("找不到 " + "、".join(missing) + "。请按 README 检查 FFmpeg 和 PATH。")
     if check:
-        absent = sorted(name for name in STATIC if not (media.ROOT / name).is_file())
+        absent = sorted(name for name in STATIC if not (WEB / name).is_file())
         if absent:
             raise SystemExit("项目文件不完整，缺少 " + "、".join(absent))
         print("已找到 Python、Swift、FFmpeg 和 ffprobe。")
@@ -152,7 +155,7 @@ def prepare_runtime(check=False):
         try:
             with tempfile.TemporaryDirectory(prefix="swing-check-") as folder:
                 demo = Path(folder) / "demo.mp4"
-                shutil.copyfile(media.ROOT / "assets/court-demo.mp4", demo)
+                shutil.copyfile(WEB / "assets/court-demo.mp4", demo)
                 records = media.scan(demo, flight=True)
                 meta = next(records)
                 frames = sum(1 for _ in records)

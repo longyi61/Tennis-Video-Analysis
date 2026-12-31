@@ -69,6 +69,58 @@ const Rally=(()=>{
     while(j+(delta>0?1:-1)>=0&&j+(delta>0?1:-1)<q.length&&Math.abs(q[j].t-q[i].t)<Math.abs(delta))j+=Math.sign(delta)
     return q[j]
   }
+  // Fit velocity over a time interval. Broadcast footage can contain repeated
+  // frames followed by a large jump, even when its timestamps are regular.
+  function velocity(q,first,last){
+    const a=q[first],n=last-first+1
+    let t=0,tt=0,x=0,y=0,tx=0,ty=0
+    for(let i=first;i<=last;i++){
+      const p=q[i],dt=p.t-a.t
+      t+=dt;tt+=dt*dt;x+=p.x;y+=p.y;tx+=dt*p.x;ty+=dt*p.y
+    }
+    const d=n*tt-t*t
+    if(d<=1e-10)return null
+    return {x:(n*tx-t*x)/d,y:(n*ty-t*y)/d}
+  }
+  // A fast cross-court return can split at the net. Match short gaps in
+  // both directions before judging whether the ball crossed the net. Require
+  // real observations in longer gaps, and never add the predictions to q.
+  function joinFlight(q,starts,obs,net,depth){
+    const p=q.at(-1)
+    if(q[0].y<net||q[0].y-p.y<.17*depth||p.y<net-.32*depth)return q
+    const start=neighbour(q,q.length-1,-.09)
+    if(p.t-start.t<.05)return q
+    const u=velocity(q,q.indexOf(start),q.length-1)
+    if(!u||u.y>-.28)return q
+    let best,cost=1
+    for(let i=p.i+1;i<obs.length&&i<=p.i+18;i++){
+      for(const {chain,j} of starts[i]||[]){
+        const a=chain[j],dt=a.t-p.t
+        if(chain===q||dt<=0||dt>.14||a.y>p.y+.009)continue
+        const b=neighbour(chain,j,.085)
+        if(b.t-a.t<.045||b.y>=a.y-.009||b.y>net)continue
+        const v=velocity(chain,j,chain.indexOf(b))
+        if(!v||v.y>-.12||u.x*v.x+u.y*v.y<.8*Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y))continue
+        const mean={x:(u.x+v.x)/2,y:(u.y+v.y)/2}
+        const error=gap(advance(p,mean,dt),a)
+        // A duplicated video frame can shift a fast ball along its path
+        // by a full sample, but does not justify extra lateral tolerance.
+        const speed=Math.hypot(mean.x,mean.y)
+        const sideways=Math.abs((a.x-p.x)*mean.y-(a.y-p.y)*mean.x)/speed
+        const gate=.012+.13*dt
+        const lag=speed*Math.min(.025,(p.t-start.t)/(p.i-start.i))
+        const loss=Math.max(sideways/gate,error/(gate+lag))+.8*dt+.08*j
+        if(loss>=cost)continue
+        let hits=0
+        for(let k=p.i+1;k<i;k++){
+          if(obs[k].some(z=>gap(advance(p,rate(p,a),z.t-p.t),z)<.016))hits++
+        }
+        if(dt>.065&&hits<Math.ceil(.4*(i-p.i-1)))continue
+        best=chain.slice(j);cost=loss
+      }
+    }
+    return best?q.concat(best):q
+  }
   // Seek the incoming ball at the end of a coherent approach. The fastest
   // acceleration occurs at contact and often splits the track in two.
   function contact(q,links){
@@ -125,7 +177,10 @@ const Rally=(()=>{
       if(q.slice(i+1,i+10).some(b=>b.t-p.t<.10&&b.y>p.y+.004))continue
       const ground=cal.world(pos(p,aspect))
       if(!(ground[1]>F.net-.2&&ground[1]<F.length+3&&Math.abs(ground[0])<7))continue
-      const a=neighbour(q,i,-.072),u=rate(a,p)
+      const a=neighbour(q,i,-.095)
+      if(p.t-a.t<.045||q[i-1].t<p.t-.07)continue
+      const u=velocity(q,q.indexOf(a),i)
+      if(!u)continue
       if(u.y<-.36||Math.abs(u.x)>1.7)continue
       // Require the ball to move away from the court again with an abrupt
       // change in vertical velocity. Allow a net occlusion over a few frames.
@@ -136,18 +191,37 @@ const Rally=(()=>{
           const v=rate(p,after),bend=u.y-v.y
           if(bend<.19||bend>3.8||Math.abs(u.x-v.x)>.16+.38*bend)continue
           let evidence=0,seen=0
+          const departure=[p]
           for(let k=p.i+1;k<obs.length&&k<=j+4;k++){
-            let support=0
+            let support=0,point
             for(const z of obs[k]){
               const age=z.t-p.t
               if(age<.012||age>dt+.042)continue
               const error=gap(advance(p,v,age),z)
-              support=Math.max(support,.45+.55*z.q-error/(.006+Math.min(1.5,Math.abs(v.y))*.012))
+              const strength=.45+.55*z.q-error/(.006+Math.min(1.5,Math.abs(v.y))*.012)
+              if(strength>support){support=strength;point=z}
             }
-            if(support>0){evidence+=support;seen++}
+            if(point){evidence+=support;seen++;departure.push(point)}
           }
-          if(seen<3||evidence<1.25)continue
-          const weight=(bend-.55*Math.abs(v.x-u.x))*(.5+evidence/seen)*(.82+.18*p.q)
+          if(seen<3||evidence<1.25||departure.at(-1).t-p.t<.065)continue
+          const out=velocity(departure,0,seen)
+          if(!out||out.y>-.10)continue
+          // A second moving object (e.g. the far player's racket) can
+          // mimic a very steep rebound while the actual ball stays visible.
+          // Prefer a smooth continuation of the same observed track.
+          let continuing=0
+          for(let k=i+1;k<q.length&&q[k].t-p.t<=.115;k++){
+            const z=q[k],dt=z.t-p.t
+            if(dt<.03||z.q<.35)continue
+            if(gap(z,advance(p,u,dt))<.008+1.3*dt*dt&&
+               gap(z,advance(p,out,dt))>.012+.12*dt)continuing++
+          }
+          if(continuing>=2)continue
+          // Reject smooth in-flight motion and changes dominated by a
+          // sideways turn. A single noisy frame cannot establish a rebound.
+          const change=u.y-out.y-.55*Math.abs(out.x-u.x)
+          if(change<.18)continue
+          const weight=change*(.5+evidence/seen)*(.82+.18*p.q)
           if(weight>score){best=i;score=weight}
         }
       }
@@ -316,6 +390,29 @@ const Rally=(()=>{
     const radius=Math.abs(cal.image([x+.0335,y])[0]-pt[0])*aspect
     return {p:[pt[0],pt[1]+radius],t:frames[p.i].t,confirmed:true}
   }
+  // A baseline serve starts high in the image, sometimes level with the
+  // projected net. It may have little vertical travel before the bounce.
+  // The caller must also find a player under the ball at the near baseline.
+  function serviceBounce(q,obs,aspect,cal){
+    const p=q[0],b=neighbour(q,0,.12)
+    if(b.t-p.t<.075||b.y>=p.y-.024||gap(p,b)/(b.t-p.t)<.42)return null
+    const last=impact(q,obs,aspect,cal,true)
+    if(!last||last<7)return null
+    const z=q[last],time=z.t-p.t
+    if(time<.22||time>.85||last+1<(z.i-p.i+1)*.58)return null
+    const [x,y]=cal.world(pos(z,aspect))
+    const centre=cal.image([0,0])[0]
+    if(y>F.net+.25&&y<F.net+F.service+.85&&Math.abs(x)<F.single/2+.5&&
+       ((p.x/aspect-centre)*x<=0||Math.abs(x)<.45))return last
+    return null
+  }
+  function crossesNet(q,net,depth){
+    let apex=q[0]
+    for(const p of q)if(p.y<apex.y&&p.t-q[0].t<1.6)apex=p
+    const fall=q[0].y-apex.y,dt=apex.t-q[0].t
+    return fall>=.275*depth&&apex.y<=net-.045*depth&&
+      Math.abs(q[0].x-apex.x)<=fall*1.85&&dt>=.10&&fall/dt>=.25*depth
+  }
   function scanWindow(frames,cal,aspect,scale){
     const factor=scale||1
     const {path,obs}=tracks(frames,aspect,factor)
@@ -323,21 +420,39 @@ const Rally=(()=>{
     const depth=base-far
     const take=p=>({t:frames[p.i].t,p:pos(p,aspect)})
     const shots=[]
+    const starts=[]
     for(const chain of path){
-      if(chain.length<8||quality(chain)<.47)continue
-      let q=chain,high=false
+      // A competing track can claim the first few samples near the net.
+      for(let j=0;j<4&&j+5<=chain.length;j++){
+        const i=chain[j].i
+        if(!starts[i])starts[i]=[]
+        starts[i].push({chain,j})
+      }
+    }
+    for(const chain of path){
+      if(chain.length<6||quality(chain)<.47)continue
+      let q=chain,high=false,serviceEnd=null
+      // The observations on the net itself may form a short third track.
+      for(let j=0;j<2;j++){
+        const next=joinFlight(q,starts,obs,net,depth)
+        if(next===q)break
+        q=next
+      }
+      if(q.length<8)continue
       if(q[0].y<net-.07*depth){
         const kink=overhead(q)
-        if(kink===null||q[kink].y<far+.035*depth||q[kink].y>net+.05*depth||
-            q[kink].y-q[0].y<.22*depth||quality(q.slice(kink))<.56)continue
-        high=true;q=q.slice(kink)
-      }else{
-        let apex=q[0]
-        for(const p of q)if(p.y<apex.y&&p.t-q[0].t<1.6)apex=p
-        const fall=q[0].y-apex.y
-        if(fall<.275*depth||apex.y>net-.045*depth||Math.abs(q[0].x-apex.x)>fall*1.85||
-           apex.t-q[0].t<.10||fall/(apex.t-q[0].t)<.25*depth)continue
+        if(kink!==null&&q[kink].y>=far+.035*depth&&q[kink].y<=net+.05*depth&&
+           q[kink].y-q[0].y>=.22*depth&&quality(q.slice(kink))>=.56){
+          high=true;q=q.slice(kink)
+        }
       }
+      if(!high&&(q[0].y<net-.07*depth||!crossesNet(q,net,depth))){
+        if(Math.abs(q[0].y-net)>=.2*depth||quality(q)<=.50)continue
+        serviceEnd=serviceBounce(q,obs,aspect,cal)
+        if(!serviceEnd)continue
+        high=true
+      }
+      const serve=!!serviceEnd
       let hit=high?q[0]:contact(q,path)
       if(hit.hidden){
         const frame=frames.findIndex(f=>f.t>=hit.t*factor-.007)
@@ -347,7 +462,7 @@ const Rally=(()=>{
         if(actual)hit=actual
       }
       q=[hit,...q.filter(p=>p.i>hit.i&&p.t-hit.t<2.5)]
-      const last=impact(q,obs,aspect,cal,high)
+      const last=serviceEnd||impact(q,obs,aspect,cal,high)
       if(high&&!last)continue
       if(last)q=q.slice(0,last+1)
       if(q.length<6)continue
@@ -368,7 +483,9 @@ const Rally=(()=>{
           if(best)trail.push(take(best))
         }
       }
-      shots.push({start,end,path:trail,auto:true,high,confidence:quality(chain),reason:end?'':'未见可靠第一跳'})
+      const partial=serve&&hit.t-frames[0].t/factor<.08
+      shots.push({start,end,path:trail,auto:true,high,serve,partial,confidence:quality(chain),
+        reason:end?'':frames.at(-1).t/factor-q.at(-1).t<.12?'片尾未见第一跳':'未见可靠第一跳'})
     }
     const kept=[]
     for(const s of shots.sort((a,b)=>Number(!!b.end)-Number(!!a.end)||b.confidence-a.confidence)){
@@ -503,6 +620,34 @@ const Rally=(()=>{
     if(foot[1]<=y||foot[1]>1)return null
     return foot
   }
-  return {detect,background,stance}
+  // Look backwards from one selected contact. The incoming bounce is a
+  // different event from the first landing of the shot being reviewed.
+  function incoming(frames,cal,aspect,start,scale=1){
+    if(!scale||!start?.p||!frames?.length)return null
+    const window=frames.filter(f=>f.t>=start.t-1.65*scale&&f.t<=start.t)
+    const {path}=tracks(window,aspect,scale)
+    const hit={t:start.t/scale,x:start.p[0]*aspect,y:start.p[1]}
+    let best=null,score=0
+    for(const tail of path){
+      const a=tail[0],b=tail.at(-1)
+      if(hit.t-b.t>.1||gap(hit,b)>.1||hit.t-a.t<.1||hit.t-a.t>1.2||quality(tail)<.5)continue
+      const v=velocity(tail,0,tail.indexOf(neighbour(tail,0,.12)))
+      if(!v)continue
+      for(const run of path){
+        const p=run.at(-1),dt=a.t-p.t
+        if(dt<0||dt>.105||p.q<.4||p.t-run[0].t<.15||p.y-run[0].y<.12)continue
+        const [x,y]=cal.world(pos(p,aspect))
+        if(!(y>-.8&&y<F.net&&Math.abs(x)<6))continue
+        const u=velocity(run,run.indexOf(neighbour(run,run.length-1,-.12)),run.length-1)
+        if(!u||u.y<.45||u.y-v.y<.38||Math.abs(u.x-v.x)>.55)continue
+        const error=gap(advance(p,v,dt),a)
+        if(error>.022)continue
+        const rank=quality(tail)+p.q-8*error-3*gap(hit,b)-dt
+        if(rank>score){best=window[p.i].t;score=rank}
+      }
+    }
+    return best
+  }
+  return {detect,background,stance,incoming}
 })()
 if(typeof module!=='undefined')module.exports=Rally

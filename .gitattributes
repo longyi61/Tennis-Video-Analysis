@@ -1,0 +1,4 @@
+# Keep development-only files in Git while shipping a launchable ZIP.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/tests export-ignore

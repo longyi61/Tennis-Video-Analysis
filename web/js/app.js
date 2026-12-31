@@ -374,10 +374,11 @@ function settings(file=null,full=!$('courtPage').hidden){
     (file?(file.size/1048576).toFixed(1)+' MB · 选择与拍摄机位相符的分析方式。':'更改设置后会重新查找挥拍候选，当前标记和 AI 结果将重置。')+'</small></div>'+
     (file?'<div class="modeChoice"><button id="modeStroke">近景动作</button><button id="modeFlight">后场球路</button></div>':'')+
     '<div id="strokeFields">'+select('stroke','击球类型',['正手','反手','发球','截击','其他'],session.stroke)+select('hand','持拍手',['右手','左手'],session.hand)+
-    select('view','拍摄视角及击球方向',['侧面向右','侧面向左','正面或背面','其他视角'],file?'其他视角':session.view)+'</div>'+
+    select('view','拍摄视角及击球方向',['侧面向右','侧面向左','背面','正面','其他视角',...(!file&&session.view==='正面或背面'?['正面或背面']:[])],file?'其他视角':session.view)+'</div>'+
     '<div id="flightFields" hidden>'+select('courtKind','球场标定',['自动识别场线','双打场地四角','单打场地四角','发球区四个外角'],'自动识别场线')+
     select('courtWidth','落点参照',['单打','双打'],'单打')+
     select('captureRate','视频文件的时间倍率',['原速','慢动作 2 倍','慢动作 4 倍','慢动作 8 倍','时长不确定，仅看落点'],'原速')+
+    '<p id="flightQuality" class="note" role="status" hidden></p>'+
     '<p class="muted">自动分析近场击球，生成球速统计、战术图和跑动热图，可按球剪辑。请固定机位，拍全两条底线、单打边线和近场球员双脚。最长 30 分钟，最大 2 GB。</p></div>'+
     '<div class="note">'+icon('ShieldCheck',18)+(env.token?'视频仅在本机临时处理。使用 Codex 前会另行确认。':'当前为手动模式。双击项目内的「启动网球分析.command」可启用本机姿态识别和 Codex。')+'</div>',
     button('back','取消','light')+button('analyze',file?'开始分析':'重新分析'))
@@ -390,6 +391,7 @@ function settings(file=null,full=!$('courtPage').hidden){
   }
   if(file){
     setMode(full)
+    checkFlightSize(file,$('flightQuality'))
     $('modeFlight').onclick=()=>setMode(true)
     $('modeStroke').onclick=()=>setMode(false)
   }
@@ -464,6 +466,23 @@ function waitFor(el,event,signal){
     else signal?.addEventListener('abort',abort,{once:true})
   })
 }
+async function checkFlightSize(file,note){
+  const url=URL.createObjectURL(file),v=document.createElement('video')
+  try{
+    v.preload='metadata'
+    const ready=waitFor(v,'loadedmetadata')
+    v.src=url
+    await ready
+    const w=v.videoWidth,h=v.videoHeight
+    if(!w||!h||!note.isConnected||Math.min(w,h)>=900)return
+    note.textContent=w+'×'+h+' · '+(w<320||h<180?'分辨率不足以自动标场，手动标场也可能漏检。':'快速击球容易漏检。')+'建议使用 1080p、60 fps 原片。'
+    note.hidden=false
+  }catch{
+    // The local conversion path can still handle a browser-unsupported codec.
+  }finally{
+    v.removeAttribute('src');v.load();URL.revokeObjectURL(url)
+  }
+}
 async function reader(url,signal){
   const v=document.createElement('video')
   v.muted=true;v.playsInline=true;v.preload='auto'
@@ -490,7 +509,7 @@ async function exact(v,signal){
   const c=document.createElement('canvas')
   c.width=c.height=512
   const ctx=c.getContext('2d')
-  const [, ,w,h]=fit(512,512,v.videoWidth,v.videoHeight)
+  const [, ,w,h]=fit(512,512,v.videoWidth||v.width,v.videoHeight||v.height)
   ctx.fillRect(0,0,512,512)
   ctx.drawImage(v,(512-w)/2,(512-h)/2,w,h)
   const data=ctx.getImageData(0,0,512,512).data
@@ -515,6 +534,7 @@ async function scan(s,file,signal){
       if(raw.done){done=true;continue}
       if(!meta){
         meta=raw;s.fps=meta.fps;s.step=meta.step;s.streamDuration=meta.duration;s.times=raw.times.filter(t=>t<s.duration)
+        if(s.flight)s.soundCues=(raw.soundCues||[]).filter(t=>Number.isFinite(t)&&t>=0&&t<s.duration)
         continue
       }
       if(raw.t>=s.duration)continue
@@ -634,7 +654,7 @@ async function calibrate(){
   const keys=['ball',...T.joints.slice(1)]
   const names=['网球中心','右肩','右肘','右腕','左肩','左肘','左腕','右髋','右膝','右踝','左髋','左膝','左踝']
   modal('校准击球点','<div id="markView"><canvas id="mark"></canvas></div>'+
-    (demo?'':'<input aria-label="查找触球帧" id="calRange" type="range" min="0" max="'+(session.times.length-1)+'" step="1"><div class="row cal-row"><button id="calPrev">← 上一帧</button><span id="calTime"></span><button id="calNext">下一帧 →</button></div>')+
+    (demo?'':'<input aria-label="查找触球帧" id="calRange" type="range" disabled min="0" max="'+(session.times.length-1)+'" step="1"><div class="row cal-row"><button id="calPrev" disabled>← 上一帧</button><span id="calTime"></span><button id="calNext" disabled>下一帧 →</button></div>')+
     '<label class="field">标记位置<select id="joint">'+names.map((n,i)=>'<option value="'+keys[i]+'">'+n+'</option>').join('')+'</select></label>'+
     '<p class="muted" id="markInfo"></p>',button('unset','清除当前点','light')+button('confirmMark','确认并更新'),true)
   const c=$('mark'),ctx=c.getContext('2d')
@@ -681,6 +701,7 @@ async function calibrate(){
   }catch(e){fail(e);return}
   if($('mark')!==c)return
   if(!demo){
+    $('calRange').disabled=false
     $('calRange').oninput=e=>update(session.times[+e.target.value])
     $('calPrev').onclick=()=>update(session.times[Math.max(0,nearest(session.times,t)-1)])
     $('calNext').onclick=()=>update(session.times[Math.min(session.times.length-1,nearest(session.times,t)+1)])

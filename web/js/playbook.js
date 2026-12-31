@@ -63,6 +63,26 @@ const Playbook=(()=>{
     }
     return {w,h,X,Y,k,base,lines}
   }
+  function compareRoutes(mine,reference,goal,width){
+    const shots=[mine,reference].filter(Boolean)
+    const points=shots.flatMap(s=>[s.origin,[s.landing.x,s.landing.y]]).filter(Boolean)
+    const min=Math.min(-1,...points.map(p=>p[1])),max=Math.max(F.length+1,...points.map(p=>p[1]))
+    const {X,Y,k,base,lines}=surface(min,max,Math.max(6,...points.map(p=>Math.abs(p[0]))),false)
+    const lane=['左路','中路','右路'].indexOf(goal)
+    const start=lane<0?F.net+F.service:F.net
+    const left=lane<0?-width/2:(lane-1.5)*width/3
+    const target=goal?'<rect x="'+X(start)+'" y="'+Y(left)+'" width="'+k*(F.length-start)+'" height="'+k*width/(lane<0?1:3)+'" fill="#efffa7" opacity=".16"/>':''
+    const draw=(s,c,style)=>{
+      const x=X(s.landing.y),y=Y(s.landing.x)
+      let track=''
+      if(s.origin){
+        const a=X(s.origin[1]),b=Y(s.origin[0])
+        track=line(a,b,x,y,c,5,style)+dot(a,b,6,c)
+      }
+      return track+dot(x,y,style?13:9,c)
+    }
+    return base+target+lines+(reference?draw(reference,'#ffad67','11 7'):'')+draw(mine,'#cbff58','')+'</svg>'
+  }
   function tactics(rows,width){
     const {placed,inside,deep,routes}=placement(rows,width)
     let min=-1,max=F.length+1,side=6
@@ -201,6 +221,6 @@ const Playbook=(()=>{
     for(let i=lo;i>0&&lo-i<6&&adjacent(points[i-1],points[i],period);i--)ctx.lineTo(X(points[i-1].x),Y(points[i-1].y))
     ctx.strokeStyle='#6fecff';ctx.lineWidth=5;ctx.stroke();mark(p.x,p.y,12,'#6fecff')
   }
-  return {route,placement,movement,tactics,running,mini,download}
+  return {route,placement,movement,tactics,running,mini,download,compareRoutes}
 })()
 if(typeof module!=='undefined')module.exports=Playbook

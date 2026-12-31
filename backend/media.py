@@ -1,10 +1,12 @@
 """Read only local video containers. Stream poses without storing extracted images."""
+from array import array
 from fractions import Fraction
 import json
 import math
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import tempfile
 
@@ -20,7 +22,7 @@ FLIGHT_LIMIT = 1800
 
 
 def build():
-    compile_swift(POSE, sorted((ROOT / "backend").glob("*.swift")))
+    compile_swift(POSE, sorted((ROOT / "backend/pose").glob("*.swift")))
     compile_swift(BALL, [ROOT / "backend/flight/BallScan.swift"])
 
 
@@ -80,6 +82,45 @@ def timestamps(path):
     return [round(t - ts[0], 6) for t in ts]
 
 
+def transient_times(levels):
+    """Short, isolated attacks in 10 ms blocks. No player or bounce attribution."""
+    peaks = []
+    for i in range(20, len(levels) - 12):
+        peak = levels[i]
+        if peak < 50 or peak != max(levels[i-5:i+6]):
+            continue
+        # Reject sustained sound, slow rises and the tails of louder impacts.
+        if (peak > 5 * median(levels[i-20:i-3]) and
+                peak > 2 * max(levels[i-6:i-2]) and
+                peak > 2 * median(levels[i+4:i+12])):
+            peaks.append(i)
+    used = bytearray(len(levels))
+    selected = []
+    for i in sorted(peaks, key=levels.__getitem__, reverse=True):
+        if not used[i]:
+            selected.append(i / 100)
+            left, right = max(0, i-54), min(len(used), i+55)
+            used[left:right] = b'\x01' * (right-left)
+    return sorted(selected)
+
+
+def sound_cues(path, duration):
+    """Optional local cues for low-resolution footage. Only timestamps leave this function."""
+    cmd = [FF, *INPUT, "-i", path, "-map", "0:a:0", "-vn", "-t", str(min(duration, FLIGHT_LIMIT)),
+           "-af", "aresample=8000:async=1:first_pts=0,highpass=f=200", "-ac", "1", "-ar", "8000",
+           "-f", "s16le", "pipe:1"]
+    try:
+        pcm = subprocess.check_output(cmd, timeout=60, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    # Bound working memory for the 30-minute limit. Leave the waveform out of the report.
+    levels = []
+    for start in range(0, len(pcm), 16000):
+        samples = array("h", pcm[start:start+16000])
+        levels.extend(sum(map(abs, samples[i:i+80])) / 80 for i in range(0, len(samples)-79, 80))
+    return transient_times(levels)
+
+
 def scan(path, flight=False):
     width, height, duration, fps = metadata(path, flight)
     ts = timestamps(path)
@@ -89,7 +130,9 @@ def scan(path, flight=False):
         ratio = min(1, 1920/max(width,height))
         w, h = (max(2, round(x*ratio/2)*2) for x in (width,height))
         vf = f"select=not(mod(n\\,{step})),scale={w}:{h}"
-        yield dict(fps=fps, duration=duration, times=ts, step=step, target=len(ts[::step]), size=[w,h])
+        cues = sound_cues(path, duration) if min(w, h) < 900 else []
+        yield dict(fps=fps, duration=duration, times=ts, step=step, target=len(ts[::step]), size=[w,h],
+                   soundCues=cues)
         yield from decode(path, ts[::step], vf, "rgb24", [BALL,str(w),str(h)], True)
         return
     step = max(1, round(fps / 20), math.ceil(len(ts)/620))

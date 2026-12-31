@@ -1,7 +1,7 @@
 // Run with node --test tests/analysis.test.js
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const T = require('../analysis.js')
+const T = require('../web/js/analysis.js')
 
 test('sample points and views are measured in original pixel coordinates', () => {
   const s=T.sample(), f=s.frames[3], ball=s.hits[0].ball

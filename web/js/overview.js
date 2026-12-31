@@ -23,6 +23,13 @@ const Overview=(()=>{
     const mid=Math.floor(speeds.length/2)
     return speeds.length%2?speeds[mid]:(speeds[mid-1]+speeds[mid])/2
   }
+  function speedStats(rows){
+    const timed=rows.filter(regular)
+    const count=timed.length
+    return {count,median:median(timed),
+      avg:count?timed.reduce((sum,r)=>sum+r.speed,0)/count:null,
+      peak:timed.reduce((value,r)=>Math.max(value,r.speed),0)||null}
+  }
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
   const fmt=(n,p=1)=>finite(n)?n.toFixed(p):'—'
   const number=r=>r.index+1
@@ -59,7 +66,7 @@ const Overview=(()=>{
     return '<div class="ov-plot"><div class="ov-axis"><span>'+limit+'</span><span>'+limit/2+'</span><span>0</span></div>'+
       '<div class="ov-scroll"><div class="ov-bars">'+rows.map(r=>{
         const title=label(r)+(remark(r)?'，'+remark(r):'')
-        return '<button type="button"'+key(r)+' aria-label="'+esc(title)+'" title="'+esc(title)+'">'+
+        return '<button type="button"'+key(r)+(measured(r)&&!regular(r)?' class="ov-pending"':'')+' aria-label="'+esc(title)+'" title="'+esc(title)+'">'+
           '<span class="ov-col" style="height:'+(measured(r)?100*r.speed/limit:0)+'%"><b>'+(measured(r)?fmt(r.speed):'—')+'</b></span>'+
           '<span class="ov-id">'+number(r)+'</span></button>'
       }).join('')+'</div></div></div>'
@@ -137,16 +144,15 @@ const Overview=(()=>{
         filters[name]+'<b>'+counts[name]+'</b></button>'
     })
     return '<div class="ov-filters"><div class="ov-options" role="group" aria-label="按测速情况筛选">'+tabs.join('')+
-      '</div><p>常规测速指已有球速、轨迹覆盖率至少 70% 且无异常提示。精度仍受机位和标定影响。</p></div>'
+      '</div><p>仅统计轨迹覆盖率至少 70% 且无异常提示的球速。橙色斜纹表示待核对的估速。</p></div>'
   }
   function render(container,allRows,onSelect,state={}){
     const filter=state.filter==='regular'||state.filter==='review'?state.filter:'all'
     const rows=filterRows(allRows,filter)
     const last=container.querySelector('.ov-options [aria-pressed=true]')?.dataset.filter
     const changed=filter!==last
-    const timed=rows.filter(measured),spots=rows.filter(placed)
-    const avg=timed.length?timed.reduce((a,r)=>a+r.speed,0)/timed.length:null
-    const peak=timed.reduce((a,r)=>Math.max(a,r.speed),0)
+    const spots=rows.filter(placed),stats=speedStats(rows)
+    const chartPeak=rows.reduce((a,r)=>measured(r)?Math.max(a,r.speed):a,0)
     const metric=(name,value,unit)=>'<div><span>'+name+'</span><strong>'+value+'</strong> <small>'+unit+'</small></div>'
     const oldScroll=changed?0:container.querySelector('.ov-scroll')?.scrollLeft||0
     const oldList=changed?0:container.querySelector('.ov-list')?.scrollTop||0
@@ -157,7 +163,7 @@ const Overview=(()=>{
     }).join('')+'</div>':''
     const iconFor=(name,size)=>typeof icon==='function'?icon(name,size):''
     const missing=allRows.length?'当前没有「'+filters[filter]+'」的击球。可切换至全部。':'未检测到近场击球'
-    const speedSummary=timed.length+' 拍可测速'+(timed.length>1?' · 中位数 '+fmt(median(timed))+' km/h':'')
+    const speedSummary=stats.count+' 拍计入统计'+(stats.count>1?' · 中位数 '+fmt(stats.median)+' km/h':'')
     const view=state.view||'stats',run=view==='run'
     const tabs=Object.entries({stats:'全程概览',tactics:'战术图',run:'跑动热图'}).map(([id,title])=>
       '<button type="button" data-view="'+id+'" aria-pressed="'+(view===id)+'">'+title+'</button>').join('')
@@ -167,15 +173,15 @@ const Overview=(()=>{
       '<button class="btn light ov-save" type="button" '+((run?state.movement?.points.length:total)?'':'disabled')+'>'+iconFor('Download',16)+(run?'导出跑动 CSV':filter==='all'?'导出全程 CSV':'导出所选 CSV')+'</button></div>'+(run?'':filterBar(allRows,filter))+
       (run?Playbook.running(state.movement,state.scale,state.showTrack,state.sim):view==='tactics'?Playbook.tactics(rows,state.width):
       '<div class="ov-main"><div class="ov-speed"><div class="ov-metrics">'+metric(filter==='all'?'近场击球':'筛选结果',total,'拍')+metric('已定位落点',spots.length,'个')+
-      metric('平均球速',fmt(avg),'km/h')+metric('最快球速',fmt(peak||null),'km/h')+'</div>'+
+      metric('平均球速',fmt(stats.avg),'km/h')+metric('最快球速',fmt(stats.peak),'km/h')+'</div>'+
       '<div class="ov-title"><h3>逐拍球速</h3><span>'+speedSummary+'</span></div>'+
-      (total?bars(rows,peak):'<p class="ov-empty">'+missing+'</p>')+'</div>'+
+      (total?bars(rows,chartPeak):'<p class="ov-empty">'+missing+'</p>')+'</div>'+
       '<div class="ov-map"><div class="ov-title"><h3>落点分布</h3><span>距对方底线</span></div>'+court(spots)+
       (spots.length?'<div class="ov-legend"><span>当前球</span><span>其他球</span></div>':'<div class="ov-legend">没有可显示的落点</div>')+zones+'</div>'+
       '<div class="ov-details"><div class="ov-title"><h3>每拍明细</h3><span>点击球序回看轨迹</span></div>'+
       '<div class="ov-row ov-head"><span>球序</span><span>击球时间</span><span>km/h</span><span>第一跳</span><span>距底线</span><span>距边线</span><span class="ov-cover">轨迹覆盖</span></div>'+
       '<div class="ov-list">'+rows.map(entry).join('')+'</div></div></div>'+
-      '<p class="ov-note">球速按击球至第一跳的水平位移和飞行时间估算。统计与导出对应当前筛选，未测速的球不计入球速统计。</p>')+'</section>'
+      '<p class="ov-note">球速按击球至第一跳的水平位移和飞行时间估算。平均、最快和中位球速仅计常规测速。导出保留当前筛选的逐拍结果和备注。</p>')+'</section>'
     const root=container.firstElementChild
     root.querySelector('.ov-save').onclick=()=>run?Playbook.download(state.movement):download(rows,filter,state.width)
     for(const tab of root.querySelectorAll('[data-view]'))tab.onclick=()=>{
@@ -209,5 +215,6 @@ const Overview=(()=>{
     const list=root.querySelector('.ov-list')
     if(list)list.scrollTop=oldList
   }
-  return {render,filterRows}
+  return {render,filterRows,speedStats}
 })()
+if(typeof module!=='undefined')module.exports=Overview

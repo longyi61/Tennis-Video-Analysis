@@ -11,7 +11,7 @@ from backend import coach
 
 class CoachTests(unittest.TestCase):
     def setUp(self):
-        jpeg=(Path(__file__).resolve().parents[1]/'assets/phase-3.jpg').read_bytes()
+        jpeg=(Path(__file__).resolve().parents[1]/'web/assets/phase-3.jpg').read_bytes()
         self.data = dict(confirm=True, hand='右手', stroke='正手', view='侧面向右',
                          frames=[dict(time=.5,jpeg=base64.b64encode(jpeg).decode())],
                          hit=.5, focus='综合动作', name='should-not-be-sent.mov', angles={'左膝夹角':135})
@@ -41,6 +41,25 @@ class CoachTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 coach.analyze({**self.data,'confirm':False})
             run.assert_not_called()
+
+    def test_review_sends_only_comparable_numbers_and_current_photos(self):
+        data = dict(self.data, mode="review", view="背面", grip="无", source="内置职业单拍", contact="自动估计",
+                    goal="深区", zone="右路", widthMode="单打", mine={"height":-13, "wait":433,
+                    "lean":22, "note":"private"}, ref={"height":90, "wait":400})
+        data["frames"][0]["time"] = 1200
+        with tempfile.TemporaryDirectory() as folder:
+            argv, prompt = coach.prepare(data, folder)
+            self.assertEqual(argv.count("-i"), 1)
+            self.assertIn("433", prompt)
+            self.assertIn("内置职业单拍", prompt)
+            self.assertNotIn("private", prompt)
+            self.assertNotIn(data["name"], prompt)
+            for invalid in (dict(confirm=False), dict(zone="extra"), dict(source="无"),
+                            dict(mine={"wait":-3}), dict(ref={"elbow":90}),
+                            dict(ref={"height":float("nan")}), dict(view="正面或背面"),
+                            dict(frames=data["frames"]*4)):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    coach.prepare({**data, **invalid}, folder)
 
 
 if __name__=='__main__':

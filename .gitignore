@@ -22,4 +22,5 @@ __pycache__/
 /uploads/
 /recordings/
 /exports/
-!/assets/court-demo.mp4
+/dist/
+!/web/assets/court-demo.mp4

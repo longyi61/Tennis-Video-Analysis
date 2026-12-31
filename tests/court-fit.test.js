@@ -1,6 +1,6 @@
 const test=require("node:test")
 const assert=require("node:assert/strict")
-const F=require("../flight.js"), fit=require("../court-fit.js")
+const F=require("../web/js/flight.js"), fit=require("../web/js/court-fit.js")
 
 function fixture(corners,skip=false){
   const width=960,height=540,data=new Uint8ClampedArray(width*height*4)

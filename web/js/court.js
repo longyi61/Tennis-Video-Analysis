@@ -52,8 +52,10 @@ const Court=(()=>{
       }
     }
     const distance=(a,b)=>Math.max(...a.map(([x,y],i)=>Math.hypot(x-b[i][0],y-b[i][1])))
+    const tiny=source.width<320||source.height<180
     if(auto&&fits.length<2){
-      source.notice='未能自动对齐场线。请一次标出四角，标定完成后会自动分析整段。'
+      source.notice=tiny?'当前视频为 '+source.width+'×'+source.height+'，低于自动标场所需的 320×180。手动标场后仍可能看不清网球，请优先使用高清原片。':
+        '未能自动对齐场线。请一次标出四角，标定完成后会自动分析整段。'
       return
     }
     if(auto){
@@ -77,6 +79,9 @@ const Court=(()=>{
       if(shifted(ref,lineProfile(video,projection))){movedCount++;continue}
       a.thumbnail=imageData(video,480)
       const foot=Rally.stance(a,take(640),bg,projection)
+      // The ball alone cannot distinguish a serve from a moving object
+      // near the far player. Check for a high contact at the near baseline.
+      if(a.serve&&(!foot||Math.abs(projection.world(foot)[1])>2.5))continue
       if(foot&&a.end){
         const [x,y]=projection.world(foot)
         if(Math.abs(x)<11&&y>=-9&&y<F.net)a.foot=foot
@@ -118,7 +123,7 @@ const Court=(()=>{
     source.batch={marks,ref,results,auto}
     source.notice=movedCount?'场线错位，已排除 '+movedCount+' 段候选球路。请使用固定机位。':
       results.length?'':'已标定场地，未找到连续的近场击球轨迹。请检查画面清晰度，或点击画面补充击球。'
-    if(results.length&&(source.height<900||source.frames.length*(source.scale||1)/source.duration<40)){
+    if(tiny||source.height<900||source.frames.length*(source.scale||1)/source.duration<40){
       source.notice+=' 当前分辨率或帧率较低，快速来球可能漏检。建议使用固定机位的 1080p、60 fps 原片。'
     }
   }
@@ -156,6 +161,7 @@ const Court=(()=>{
     $('flightSeek').max=s.times.length-1
     $('courtSample').hidden=!s.sim&&!s.archive
     $('courtMeta').textContent=s.name+' · '+s.fps.toFixed(1)+' fps'
+    soundMarkers()
     enter()
     if(s.batch){applyBatch();return}
     if(s.sim){
@@ -168,6 +174,25 @@ const Court=(()=>{
       }
     }
     render()
+  }
+  function soundMarkers(){
+    const times=$('cueTimes')
+    times.replaceChildren()
+    const cues=s.url?s.soundCues||[]:[]
+    $('audioCues').hidden=!cues.length
+    $('cueCount').textContent=cues.length+' 处'
+    for(const time of cues){
+      const b=document.createElement('button')
+      b.textContent=clock(time)
+      b.setAttribute('aria-pressed','false')
+      b.onclick=()=>{
+        times.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')
+        b.setAttribute('aria-pressed','true')
+        jump(time)
+        $('courtDeck').scrollIntoView({block:'nearest'})
+      }
+      times.append(b)
+    }
   }
   function restore(saved){
     if(!saved.batch?.results?.length)throw Error('这条记录没有可用的击球。')
@@ -198,7 +223,7 @@ const Court=(()=>{
       const {name,fps,width,height,duration,times,step,notice}=s
       const item={created,flight:true,name,cover:shots.find(a=>a.thumbnail&&!a.excluded)?.thumbnail,
         count:total,replay:keep}
-      const data={created,name,width,height,fps,times,duration,streamDuration:s.streamDuration,movement:s.movement,step,kind,widthMode,scale,notice,
+      const data={created,name,width,height,fps,times,duration,streamDuration:s.streamDuration,movement:s.movement,soundCues:s.soundCues,step,kind,widthMode,scale,notice,
         batch:{marks:corners,auto:s.batch.auto,results:shots},clip:keep?clip.slice(0,clip.size,clip.type):null}
       const control=$('confirmSave')
       control.disabled=true
@@ -607,6 +632,7 @@ const Court=(()=>{
       copy=a.end?'绿色为画面中的网球轨迹，橙色为首次落地位置。'+(coverage()<.6?'球路观测不完整，可补标球心。':'可逐帧检查轨迹是否跟随网球。'):
         '仅显示已追踪的球路。若被对方截击或离开画面，本拍不计入球速和落点统计。'
       if(a.start.inferred)copy+=' 触球时刻由前后轨迹推算，可能受遮挡影响。'
+      if(a.partial)copy+=' 视频从发球触拍附近开始，请核对触拍帧。此拍不计入常规球速统计。'
       add('fixPath','修正轨迹',()=>changeMode('path'))
       if(a.end)add('toFoot',a.foot?'修改地面点':'补充测速',()=>changeMode('foot'))
       if(a.auto)add('excludeShot',a.excluded?'恢复统计':'排除误检',()=>{a.excluded=!a.excluded;render()})
@@ -648,7 +674,7 @@ const Court=(()=>{
       card.innerHTML='<figure><img loading="lazy" alt="" src="'+a.thumbnail+'"><svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+
         '<path d="'+d+'" fill="none" stroke="#153b43" stroke-width="4"/><path d="'+d+'" fill="none" stroke="'+green+'" stroke-width="2.4"/>'+
         circle(a.start.p,4.3,green)+(a.end?.confirmed?circle(a.end.p,5.6,orange):'')+'</svg></figure>'+
-        '<footer><b>第 '+(i+1)+' 拍</b><time>'+clock(a.start.t)+'</time><strong>'+(m?.speed?m.speed.toFixed(1)+' km/h':m?'仅落点':'仅轨迹')+'</strong></footer>'
+        '<footer><b>第 '+(i+1)+' 拍'+(a.serve?' · 发球':'')+'</b><time>'+clock(a.start.t)+'</time><strong>'+(m?.speed?m.speed.toFixed(1)+' km/h':m?'仅落点':'仅轨迹')+'</strong></footer>'
       card.onclick=()=>inspectShot(i)
       grid.append(card)
     })
@@ -656,6 +682,7 @@ const Court=(()=>{
   $('gallery').ontoggle=gallery
   function overview(){
     const container=$('overview')
+    $('audioCues').hidden=!s.url||!s.soundCues?.length||shots.some(a=>a.start?.confirmed&&!a.excluded)
     container.hidden=$('seeAll').hidden=(!s.batch&&!s.sim)||!calibrated
     $('saveFlight').hidden=container.hidden||!!s.sim||!!s.archive||!shots.some(a=>a.start?.confirmed&&!a.excluded)
     $('gallery').hidden=true
@@ -668,7 +695,7 @@ const Court=(()=>{
       let m
       try{m=calculate(a)}catch{}
       const reason=!m?a.reason||'未确认第一跳':!scale?'倍率未知':!m.speed?'测速条件不足':
-        a.start.inferred?'触拍受遮挡 · 推算':m.dt<.32?'飞行时间短 · 误差较大':
+        a.partial?'片头发球 · 请核对触拍帧':a.start.inferred?'触拍受遮挡 · 推算':m.dt<.32?'飞行时间短 · 误差较大':
         a.streak&&m.origin?.[1]>F.net-6.4?'网前触拍 · 建议复核':''
       let origin=m?.origin
       if(!origin&&a.foot){
@@ -708,6 +735,7 @@ const Court=(()=>{
     $('jumpHit').disabled=!a.start;$('jumpEnd').disabled=!a.end
     $('newShot').disabled=!calibrated||!a.start
     $('courtReport').disabled=!m&&(!a.start?.confirmed||!points().length)
+    $('compareFlight').hidden=!!s.sim||!a.start?.confirmed||!!a.excluded
     $('shotList').hidden=shots.length===1
     $('shotList').innerHTML=select('shotChoice',shots.map((r,i)=>[i,'第 '+(i+1)+' 球　'+(r.start?clock(r.start.t):'请标记')+'　'+(r.excluded?'已排除':r.auto&&!r.end?'仅轨迹':r.corrected?'已修正':r.auto?'自动估算':r.end?.confirmed?'已复核':'待复核')]),index)
     $('shotChoice').onchange=e=>selectShot(+e.target.value)
@@ -787,6 +815,12 @@ const Court=(()=>{
     }
   }
   $('courtReport').onclick=report
+  $('compareFlight').onclick=()=>{
+    const a=shot()
+    let m
+    try{m=calculate()}catch(e){toast(e.message);return}
+    Review.flight(s,a,cal,scale,m,coverage(),widthMode,points(),index)
+  }
   function answer(){
     modal('Codex 球路复盘','<div class="box row">'+icon('Codex',21)+'第 '+(index+1)+' 球 · '+fmt(shot().start.t)+' → '+fmt(shot().end.t)+'</div><p id="flightAnswer" class="aiText"></p>',
       (s.archive?'':button('flightAgain','重新分析','light'))+button('aiReport','查看报告'))

@@ -7,7 +7,7 @@ from backend import coach
 
 class FlightPrompt(unittest.TestCase):
     def setUp(self):
-        jpeg=base64.b64encode((Path(__file__).resolve().parents[1]/'assets/phase-1.jpg').read_bytes()).decode()
+        jpeg=base64.b64encode((Path(__file__).resolve().parents[1]/'web/assets/phase-1.jpg').read_bytes()).decode()
         self.data=dict(mode="flight",confirm=True,scale=1,widthMode="单打",kind="doubles",
                        hit=.5,end=1.5,origin=[1.24,.55],landing=[-2.85,20.68],
                        speed=73.94868,range=[71,77],coverage=.98,track=[[.5,.6,.7],[1.4,.4,.3]],

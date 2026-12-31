@@ -1,10 +1,10 @@
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const F=require('../flight.js')
-const P=require('../playbook.js')
-const C=require('../clips.js')
-const Footwork=require('../footwork.js')
+const F=require('../web/js/flight.js')
+const P=require('../web/js/playbook.js')
+const C=require('../web/js/clips.js')
+const Footwork=require('../web/js/footwork.js')
 
 test('Direction is defined by the two endpoints and current court width',()=>{
   const r={origin:[1.6,-2],landing:{x:-3,y:23}}

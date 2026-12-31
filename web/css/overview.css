@@ -51,6 +51,8 @@
 .ov-bars button[aria-pressed=true] .ov-col{background:var(--lime);box-shadow:inset 0 0 0 1px #84c33a}
 .ov-bars button[aria-pressed=true] .ov-id{font-weight:bold;color:#355d12}
 .ov-bars button:hover .ov-col{background:#79ad73}
+.ov-bars button.ov-pending .ov-col{background:repeating-linear-gradient(135deg,#ffdcac 0 5px,#ffbe70 5px 9px);box-shadow:inset 0 0 0 1px #d09042}
+.ov-bars button.ov-pending[aria-pressed=true] .ov-col{box-shadow:inset 0 0 0 2px #a65c08}
 .ov-details{grid-area:detail;min-width:0}
 .ov-row{display:grid;grid-template-columns:40px 76px 60px minmax(100px,1fr) 81px 81px 58px;gap:6px;align-items:center;text-align:left;width:100%;padding:7px 10px;font-size:13px;min-height:38px;border-radius:7px;white-space:normal}
 .ov-list{max-height:294px}

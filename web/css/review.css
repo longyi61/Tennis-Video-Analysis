@@ -1,0 +1,72 @@
+.reviewEntry,#rvTabs,#rvTime,.reviewDialog figcaption{display:flex;align-items:center;gap:10px}
+.reviewEntry{margin:16px 0 0;padding:10px 16px;border:1px solid #d5e6df;border-radius:13px;background:#edf6f1;justify-content:space-between;color:#34584e}
+.reviewEntry .btn,#compareFlight{background:#fff;font-size:14px;color:#1e594a;border-color:#c2d9ce;height:37px}
+#compareFlight{width:100%;margin-top:14px}
+.reviewEntry .btn:hover,#compareFlight:hover{background:#e1f8be}
+dialog.reviewDialog{max-width:min(96vw,940px);padding:24px 28px}
+.reviewDialog .dialogHeader{margin-bottom:14px}
+.rv-settings{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.rv-settings label{flex:1;min-width:94px;font-size:12px;color:var(--muted)}
+.rv-settings label:has(#rvRef){flex:3;min-width:190px}
+.rv-settings select{display:block;width:100%;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid #dbe3e0;color:var(--ink);background:white;margin-top:4px;min-height:36px}
+.rv-info{line-height:36px;color:#25554b;font-weight:600}
+#rvTabs{margin:15px 0 10px;gap:4px}
+#rvTabs button{border-radius:7px;background:#f1f4f5;color:#516062;flex:1;padding:7px 0}
+#rvTabs button[aria-pressed=true]{background:#153d3e;color:#d4ff92;font-weight:600}
+#rvPictures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reviewDialog figure{margin:0;min-width:0}
+.rv-media{height:clamp(145px,24vh,255px);display:grid;place-items:center;position:relative;overflow:hidden;border-radius:10px;background:#173334;color:#e5eee6}
+.rv-media svg,.rv-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.reviewDialog figcaption{justify-content:space-between;margin-top:5px;font-weight:600}
+.reviewDialog figcaption small{font-weight:400;color:var(--muted)}
+.rv-full{grid-column:1/-1}
+.rv-track .rv-media{margin:auto;height:auto;width:100%;max-width:550px}
+#rvSource,#rvHelp,#rvTime,#rvMetrics small{font-size:12px;line-height:1.65;color:#536567}
+#rvSource{margin:8px 0}
+#rvSource a,#rvTime button,#rvHelp summary{color:#186458}
+#rvNote{font-size:13px;background:#f0f5ed;color:#315546;padding:8px 11px;border-radius:7px}
+#rvMetrics table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;margin:7px 0}
+#rvMetrics td,#rvMetrics th{text-align:right;font-weight:500;padding:6px 9px;border-bottom:1px solid #eef1f1}
+#rvMetrics th:first-child{text-align:left}
+#rvMetrics thead th{font-size:12px;color:#637274}
+#rvMetrics td:first-of-type{color:#186458;font-weight:650}
+#rvTips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+#rvTips section{padding:13px;background:#f4f7f6;border-radius:12px;break-inside:avoid}
+#rvTips h3{font-size:14px;display:flex;align-items:center;gap:8px;margin:0 0 6px}
+#rvTips b{padding:1px 6px;border-radius:6px;background:#d6f8a4;color:#244436;font-size:12px}
+#rvTips p{font-size:13px;line-height:1.72;color:#3d4c51}
+#rvAIBox{margin-top:12px;padding:12px 14px;border:1px solid #d5e6df;border-radius:12px;font-size:13px;line-height:1.65}
+#rvAIBox h3{margin:0 0 9px}
+#rvAIBox .photos{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rvAIBox button{margin-right:6px}
+#rvHelp{margin-top:11px}
+#rvHelp summary{cursor:pointer}
+#rvEditor{width:100%}
+#rvEditor .row,#rvTime{flex-wrap:wrap}
+#rvEditor video{width:100%;height:30vh;background:#123;object-fit:contain;border-radius:8px}
+#rvEditor input{width:100%;accent-color:#275d52}
+#rvEditor .row{justify-content:center;gap:15px}
+#rvEditor .btn{height:32px;color:#153220}
+@media(max-width:650px){
+ .reviewEntry{padding:9px 10px;font-size:12px}
+ .reviewEntry .btn{font-size:12px;padding:0 9px}
+ dialog.reviewDialog{padding:17px 13px}
+ #rvTabs button{font-size:12px}
+ .rv-settings{gap:7px}
+ .rv-settings label:has(#rvRef){min-width:160px}
+ #rvPictures{gap:6px}
+ .rv-track{grid-column:1/-1}
+ .reviewDialog figcaption{font-size:12px;align-items:flex-start;flex-direction:column;gap:2px}
+ #rvMetrics th,#rvMetrics td{padding:6px 3px;font-size:12px}
+ #rvTips{grid-template-columns:1fr}
+ .rv-media{height:135px}
+ #rvEditor .row{gap:10px}
+ .reviewDialog #dialogFoot{margin-top:10px;gap:5px}
+}
+@media print{
+ dialog.reviewDialog{max-width:none;max-height:none;padding:0}
+ #rvTime,#rvHelp,#rvTabs button[aria-pressed=false],#rvAIBox:has(#rvHide){display:none}
+ #rv::before{content:"SwingLab　职业对照与诊断";font-size:18px;font-weight:bold;display:block;margin-bottom:10px}
+ .rv-media{height:205px;print-color-adjust:exact}
+ #rvTips{grid-template-columns:repeat(3,1fr)}
+}

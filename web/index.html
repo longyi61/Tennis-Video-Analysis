@@ -6,21 +6,24 @@
 <meta name="theme-color" content="#f6f7f8">
 <title>SwingLab · 网球动作分析</title>
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="icons.js"></script>
-<script defer src="analysis.js"></script>
-<link rel="stylesheet" href="court.css">
-<link rel="stylesheet" href="overview.css">
-<link rel="stylesheet" href="playbook.css">
-<script defer src="flight.js"></script>
-<script defer src="court-fit.js"></script>
-<script defer src="rally.js"></script>
-<script defer src="footwork.js"></script>
-<script defer src="playbook.js"></script>
-<script defer src="clips.js"></script>
-<script defer src="overview.js"></script>
-<script defer src="app.js"></script>
-<script defer src="court.js"></script>
+<link rel="stylesheet" href="css/style.css">
+<script defer src="js/icons.js"></script>
+<script defer src="js/analysis.js"></script>
+<link rel="stylesheet" href="css/court.css">
+<link rel="stylesheet" href="css/overview.css">
+<link rel="stylesheet" href="css/playbook.css">
+<link rel="stylesheet" href="css/review.css">
+<script defer src="js/flight.js"></script>
+<script defer src="js/court-fit.js"></script>
+<script defer src="js/rally.js"></script>
+<script defer src="js/footwork.js"></script>
+<script defer src="js/playbook.js"></script>
+<script defer src="js/clips.js"></script>
+<script defer src="js/overview.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/court.js"></script>
+<script defer src="js/diagnosis.js"></script>
+<script defer src="js/review.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -75,6 +78,7 @@
       <button class="coach" id="coach"><span class="spark"><i data-icon="Sparkles" data-size="24"></i></span><span><strong id="coachTitle">AI 教练</strong><small id="coachText">使用 Codex 深入分析动作</small></span><i data-icon="ArrowUpRight" data-size="21"></i></button>
     </aside>
   </div>
+  <div class="reviewEntry"><span>对照职业选手的同类击球，检查动作、时机与出球路线</span><button id="compareMotion" class="btn light">职业对照与诊断</button></div>
   <section class="card breakdown">
     <div class="sectionTitle"><h2><i data-icon="Film" data-size="20"></i>动作分解</h2><div class="row"><button id="setPhase" class="slim" hidden><i data-icon="PenLine" data-size="16"></i>标记阶段</button><button id="calibrate" class="slim"><i data-icon="Crosshair" data-size="17"></i>校准击球点</button></div></div>
     <div id="phases"></div>
@@ -92,6 +96,11 @@
     </div>
   </div>
   <div id="batchNotice" hidden role="status"></div>
+  <section id="audioCues" class="card" hidden>
+    <h3>击球声线索 <span id="cueCount"></span></h3>
+    <p class="muted">点击时间查看对应画面。可能包含双方击球、弹地和场外声音，仅供回看，不计入近场击球和测速。</p>
+    <div id="cueTimes"></div>
+  </section>
   <div id="overview" hidden></div>
   <details id="gallery" class="card" hidden>
     <summary>逐拍轨迹<span>绿色为球路，橙色为第一跳</span></summary>
@@ -138,6 +147,7 @@
         <div class="mapCaption">俯视图 · 虚线表示水平位移</div>
       </div>
       <div id="placement"></div>
+      <button class="btn light" id="compareFlight" hidden>职业对照与诊断</button>
       <button class="coach" id="flightCoach"><span class="spark"><i data-icon="Sparkles" data-size="24"></i></span><span><strong>AI 球路复盘</strong><small id="flightCTAText">用我的 Codex 分析这一球</small></span><i data-icon="ArrowUpRight"></i></button>
     </aside>
   </div>

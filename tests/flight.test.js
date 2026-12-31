@@ -1,7 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const F=require('../flight.js')
-const Rally=require('../rally.js')
+const F=require('../web/js/flight.js')
+const Rally=require('../web/js/rally.js')
+const Overview=require('../web/js/overview.js')
 const {execFileSync}=require('node:child_process')
 const {resolve}=require('node:path')
 const norm=([x,y])=>[x/1280,y/720]
@@ -43,7 +44,7 @@ test('no candidate from a blank court or a disconnected pair of points',()=>{
   assert.equal(F.bounce([start,end],cal),null)
 })
 test('end-to-end local decoding, small-ball detection and first bounce on synthetic fixture',()=>{
-  const code="from backend import media; import json; media.build(); print(json.dumps(list(media.scan('assets/court-demo.mp4',True))))"
+  const code="from backend import media; import json; media.build(); print(json.dumps(list(media.scan('web/assets/court-demo.mp4',True))))"
   const result=execFileSync('python3',['-c',code],{cwd:resolve(__dirname,'..'),encoding:'utf8'})
   const [meta,...frames]=JSON.parse(result.trim().split('\n').at(-1))
   assert.equal(frames.length,126)
@@ -106,6 +107,60 @@ function faintReturn(fps){
   })
 }
 const faintCourt=F.calibration([[.21,.81],[.79,.81],[.64,.26],[.36,.26]],'single')
+test('a fast secondary object crossing a visible ball does not become its bounce',()=>{
+  const frames=Array.from({length:80},(_,i)=>{
+    const t=i/60,d=Math.min(.95,t),x=.36+.2*t
+    const y=.73-1.15*d+.75*d*d-.6*(t-d)
+    const balls=[[x,y,.87,.84]]
+    // A brighter object departs upward while the real ball keeps flying.
+    if(i>=36&&i<=42)balls.push([x,.73-1.15*.55+.75*.55**2-1.56*(t-.55),.99,.92])
+    return {t,balls}
+  })
+  const shots=Rally.detect(frames,faintCourt,16/9)
+  assert.equal(shots.length,1)
+  assert.equal(shots[0].end.t,.95)
+  const cut=Rally.detect(frames.slice(0,58),faintCourt,16/9)
+  assert.equal(cut[0].end,null)
+})
+test('a fast diagonal return with duplicate samples is joined across the net without synthetic points',()=>{
+  // A 50 Hz camera converted to 60 fps, with one missing observation.
+  const frames=Array.from({length:75},(_,i)=>{
+    const t=i/60,d=Math.min(.8,Math.floor(t*50)/50),post=Math.max(0,t-.8)
+    const x=.21+1.2*d/(1+1.8*d)+post*.1
+    const y=.71+(-1.7+.64*d)*d/(1+1.8*d)-post*.56
+    return {t,balls:i===7?[]:[[x,y,.86,.77]]}
+  })
+  const shots=Rally.detect(frames,faintCourt,16/9)
+  assert.equal(shots.length,1)
+  const shot=shots[0]
+  assert.ok(shot.start.t<=1/60)
+  assert.equal(shot.end.t,.8)
+  assert.ok(!shot.serve)
+  assert.ok(shot.path.every(({t,p},i)=>{
+    const ball=frames[Math.round(t*60)].balls[0]
+    return ball&&Math.hypot(p[0]-ball[0],p[1]-ball[1])<1e-8&&(!i||shot.path[i-1].t<t)
+  }))
+})
+test('a high opening serve requires a visible rebound and flags a partial contact',()=>{
+  const frames=Array.from({length:45},(_,i)=>{
+    const t=i/60,d=Math.min(.5,t),post=t-d
+    const x=.56-.45*d+.29*d*d-.1*post,y=.457-.45*d+.49*d*d-.66*post
+    return {t,balls:[[x,y,.85,.8]]}
+  })
+  const shots=Rally.detect(frames,faintCourt,16/9)
+  assert.equal(shots.length,1)
+  assert.ok(shots[0].serve&&shots[0].partial)
+  assert.equal(shots[0].end.t,.5)
+  assert.deepEqual(Rally.detect(frames.slice(0,31),faintCourt,16/9),[])
+})
+test('uncertain measurements stay available for review but never affect speed statistics',()=>{
+  const rows=[{speed:90,coverage:.7},{speed:80,coverage:.87},{speed:161,coverage:.69},
+    {speed:140,coverage:.90,reason:'片头发球'},{speed:null,coverage:.9}]
+  assert.deepEqual(Overview.speedStats(rows),{avg:85,peak:90,median:85,count:2})
+  const review=Overview.filterRows(rows,'review')
+  assert.equal(review.length,3)
+  assert.deepEqual(Overview.speedStats(review),{avg:null,peak:null,median:null,count:0})
+})
 test('recover a perspective arc from intensity only at several frame rates',()=>{
   for(const fps of [30,50,60,120]){
     const s=faintReturn(fps)
