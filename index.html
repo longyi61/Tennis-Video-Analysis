@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f8">
+<title>SwingLab · 网球动作分析</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="icons.js"></script>
+<script defer src="analysis.js"></script>
+<link rel="stylesheet" href="court.css">
+<link rel="stylesheet" href="overview.css">
+<link rel="stylesheet" href="playbook.css">
+<script defer src="flight.js"></script>
+<script defer src="court-fit.js"></script>
+<script defer src="rally.js"></script>
+<script defer src="footwork.js"></script>
+<script defer src="playbook.js"></script>
+<script defer src="clips.js"></script>
+<script defer src="overview.js"></script>
+<script defer src="app.js"></script>
+<script defer src="court.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <button id="home" class="brand" aria-label="SwingLab 示例"><img src="assets/logo.svg" alt="">SwingLab</button>
+  <nav>
+    <button id="work" class="nav-active">动作分析</button>
+    <button id="courtTab">全场球路</button>
+    <button id="history">分析记录</button>
+    <button id="guide">拍摄指南</button>
+  </nav>
+  <div class="actions">
+    <button id="account" class="account"><i data-icon="Codex"></i><span>Codex</span><b id="statusDot"></b></button>
+    <button id="upload" class="btn primary"><i data-icon="Upload"></i>上传视频</button>
+    <input type="file" id="file" accept="video/*,.mov,.m4v,.mp4,.webm" hidden>
+  </div>
+</div></header>
+<main class="wrap" id="actionPage">
+  <div class="heading">
+    <div class="headline"><h1 id="title">正手击球分析</h1><span id="sample">示例</span><button id="config" class="subtle" title="修改击球类型、持拍手与视角"><span id="meta">右手持拍 · 侧面</span><i data-icon="ChevronDown" data-size="15"></i></button></div>
+    <div class="headActions"><button id="hits" class="btn light" hidden></button><button id="export" class="btn light"><i data-icon="Download" data-size="17"></i>导出报告</button></div>
+  </div>
+  <div class="workbench">
+    <section id="deck" class="deck" aria-label="视频回放">
+      <div id="stage" tabindex="0" aria-label="点击播放或暂停">
+        <img id="sampleImage" src="assets/phase-3.jpg" alt="正手击球分解示例" draggable="false">
+        <video id="video" playsinline preload="auto" muted hidden></video>
+        <canvas id="ink"></canvas>
+        <div class="onScreen">
+          <span class="phaseChip"><b></b><span id="phaseLabel">击球瞬间</span></span>
+          <button id="layers" title="选择分析图层"><i data-icon="Layers3" data-size="17"></i>图层<i data-icon="ChevronDown" data-size="14"></i></button>
+        </div>
+        <div id="layerMenu" class="popup" hidden></div>
+        <div id="toastOnFrame" hidden></div>
+      </div>
+      <div class="controls">
+        <div id="scrub"><div id="track"><div id="progress"></div><div id="markers"></div></div><input id="seek" type="range" min="0" max="5" value="3" step="any" aria-label="播放进度"></div>
+        <div class="buttons">
+          <button id="play" aria-label="播放" title="播放或暂停 (空格)"><i data-icon="Play"></i></button>
+          <button id="prev" title="上一帧 (←)" aria-label="上一帧"><i data-icon="StepBack"></i></button>
+          <button id="next" title="下一帧 (→)" aria-label="下一帧"><i data-icon="StepForward"></i></button>
+          <span id="time"></span>
+          <button id="speed" title="播放速度">1.0×</button>
+          <div id="speedMenu" class="popup" hidden></div>
+          <button id="loop" title="循环播放" aria-label="循环播放"><i data-icon="Repeat2"></i></button>
+          <button id="large" title="全屏" aria-label="全屏"><i data-icon="Maximize" data-size="18"></i></button>
+        </div>
+      </div>
+    </section>
+    <aside id="panel" class="card">
+      <div id="tabs"><button data-tab="0" class="active">动作分析</button><button data-tab="1">击球点分析</button><button data-tab="2">训练建议</button></div>
+      <div id="result"></div>
+      <button class="coach" id="coach"><span class="spark"><i data-icon="Sparkles" data-size="24"></i></span><span><strong id="coachTitle">AI 教练</strong><small id="coachText">使用 Codex 深入分析动作</small></span><i data-icon="ArrowUpRight" data-size="21"></i></button>
+    </aside>
+  </div>
+  <section class="card breakdown">
+    <div class="sectionTitle"><h2><i data-icon="Film" data-size="20"></i>动作分解</h2><div class="row"><button id="setPhase" class="slim" hidden><i data-icon="PenLine" data-size="16"></i>标记阶段</button><button id="calibrate" class="slim"><i data-icon="Crosshair" data-size="17"></i>校准击球点</button></div></div>
+    <div id="phases"></div>
+  </section>
+  <div class="foot"><span id="notice"></span><button id="save" hidden><i data-icon="Bookmark" data-size="16"></i>保存到分析记录</button></div>
+</main>
+<main id="courtPage" class="wrap" hidden>
+  <div class="heading">
+    <div class="headline"><h1>全场球路分析</h1><span id="courtSample">模拟示例</span><span id="courtMeta"></span></div>
+    <div class="headActions">
+      <button class="btn light" id="returnFlight" hidden title="回到当前分析" aria-label="回到当前分析"><i data-icon="ChevronLeft" data-size="17"></i>回到当前分析</button>
+      <button class="btn light" id="courtSetup" title="球场设置" aria-label="球场设置"><i data-icon="Settings2" data-size="17"></i>球场设置</button>
+      <button class="btn light" id="courtReport" title="导出当前球报告" aria-label="导出当前球报告"><i data-icon="Download" data-size="17"></i>单球报告</button>
+      <button class="btn primary" id="saveFlight" hidden title="保存整段分析" aria-label="保存整段分析"><i data-icon="Bookmark" data-size="17"></i>保存整段</button>
+    </div>
+  </div>
+  <div id="batchNotice" hidden role="status"></div>
+  <div id="overview" hidden></div>
+  <details id="gallery" class="card" hidden>
+    <summary>逐拍轨迹<span>绿色为球路，橙色为第一跳</span></summary>
+    <div id="trailCards"></div>
+  </details>
+  <div class="flightGrid">
+    <div class="flightCol">
+      <section class="deck" id="courtDeck">
+        <div id="field">
+          <video id="flightVideo" muted playsinline preload="auto"></video>
+          <img id="savedFrame" hidden alt="保存的触拍画面">
+          <canvas id="trail" aria-label="全场标定和球路修正"></canvas>
+          <canvas id="zoom" width="246" height="246" hidden></canvas>
+          <div class="onScreen"><span class="phaseChip"><b></b><span id="shotLabel"></span></span>
+            <div class="overlayTools"><button id="miniToggle" aria-pressed="false" hidden>小球场</button>
+              <button id="courtLines"><i data-icon="Layers3" data-size="17"></i>标线</button></div>
+          </div>
+          <canvas id="mini" width="300" height="536" hidden role="button" tabindex="0" title="点击移到另一侧" aria-label="小球场，近场在下方，点击切换左右位置"></canvas>
+        </div>
+        <div class="controls">
+          <input type="range" id="flightSeek" min="0" step="1" value="0" aria-label="球路时间轴">
+          <div class="buttons">
+            <button id="runFlight" aria-label="播放"><i data-icon="Play"></i></button>
+            <button id="backFlight" aria-label="上一帧"><i data-icon="StepBack" data-size="17"></i></button>
+            <button id="stepFlight" aria-label="下一帧"><i data-icon="StepForward" data-size="17"></i></button>
+            <span id="flightTime"></span>
+            <button id="slowFlight" title="回放速度">0.5×</button>
+            <button id="jumpHit">击球</button><button id="jumpEnd">一跳</button>
+            <button id="expandFlight" title="全屏"><i data-icon="Maximize" data-size="17"></i></button>
+          </div>
+        </div>
+      </section>
+      <section class="card" id="editFlight">
+        <div id="flightSteps"></div>
+        <div id="editBody"></div>
+      </section>
+    </div>
+    <aside id="flightPanel" class="card">
+      <div class="sectionTitle"><h2><i data-icon="Activity"></i>本球数据</h2><button class="slim" id="seeAll" hidden>全程概览 ↑</button><button class="slim" id="newShot"><i data-icon="Plus" data-size="16"></i>补一拍</button></div>
+      <div id="shotList"></div>
+      <div id="flightStats"></div>
+      <div id="mapFrame">
+        <canvas id="courtMap" width="760" height="430" role="img" aria-label="俯视落点图，右侧为对方底线"></canvas>
+        <div class="mapCaption">俯视图 · 虚线表示水平位移</div>
+      </div>
+      <div id="placement"></div>
+      <button class="coach" id="flightCoach"><span class="spark"><i data-icon="Sparkles" data-size="24"></i></span><span><strong>AI 球路复盘</strong><small id="flightCTAText">用我的 Codex 分析这一球</small></span><i data-icon="ArrowUpRight"></i></button>
+    </aside>
+  </div>
+  <div class="foot"><span id="flightNote"></span><button id="flightHelp"><i data-icon="CircleHelp" data-size="16"></i>拍摄与计算说明</button></div>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="dialogHeader"><h2 id="dialogTitle"></h2><button id="close" title="关闭" aria-label="关闭"><i data-icon="X"></i></button></div>
+  <div id="dialogBody"></div>
+  <div id="dialogFoot"></div>
+</dialog>
+<div id="drop" hidden><i data-icon="CloudUpload" data-size="55"></i>松开以上传视频</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

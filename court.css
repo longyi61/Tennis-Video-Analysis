@@ -1,0 +1,76 @@
+.modeChoice,#flightSteps{display:flex;gap:4px;background:#f1f3f4;padding:4px;border-radius:11px}
+#batchNotice{padding:12px 16px;margin-bottom:16px;background:#fff4df;border-radius:12px;color:#77470d;line-height:1.6;font-size:14px}
+#seeAll{margin-left:auto}
+#courtDeck,#overview{scroll-margin-top:16px}
+#gallery{margin:0 0 22px;padding:17px 22px}
+#gallery summary{cursor:pointer;font-size:16px;font-weight:650}
+#gallery summary span{font-size:12px;color:var(--muted);font-weight:450;margin-left:14px}
+#trailCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
+#trailCards button{display:block;overflow:hidden;background:#f3f6f6;border-radius:10px;text-align:left}
+#trailCards button:hover{box-shadow:0 0 0 2px #588485}
+#trailCards figure{position:relative;margin:0}
+#trailCards img{width:100%;display:block}
+#trailCards svg{position:absolute;inset:0;width:100%;height:100%}
+#trailCards footer{display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+#trailCards time{font-size:12px;color:var(--muted)}
+#trailCards strong{margin-left:auto}
+@media(max-width:920px){#trailCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#trailCards{grid-template-columns:1fr}#gallery{padding:14px}}
+.modeChoice button,#flightSteps button{flex:1;padding:8px 4px;border-radius:8px;color:#68717b;font-weight:550}
+.modeChoice button.selected,#flightSteps button.active{background:white;box-shadow:0 1px 4px #24332c16;color:var(--ink)}
+#courtSample{font-size:12px;background:#e9eedf;color:#496426;border-radius:7px;padding:4px 9px}
+#courtMeta{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+.flightGrid{display:grid;grid-template-columns:minmax(0,2.03fr) minmax(350px,1fr);gap:22px;align-items:start}
+.flightCol{min-width:0;display:grid;gap:18px}
+#field{position:relative;aspect-ratio:16/9;background:#12191d;min-height:220px;overflow:hidden;flex:1}
+#field video,#trail,#savedFrame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#savedFrame:not([hidden])+#trail{cursor:default;touch-action:auto}
+.keep-clip{display:flex;align-items:center;gap:7px;font-weight:550;margin:18px 0 5px;cursor:pointer}
+.keep-clip input{flex:none;width:16px;height:16px;accent-color:#477c69}
+#editBody>#replay{margin-top:10px}
+.historyItem small{white-space:normal}
+#trail{cursor:crosshair;touch-action:none}
+#zoom{position:absolute;width:123px;height:123px;bottom:12px;right:12px;pointer-events:none;border:2px solid white;border-radius:50%;background:#1b282c;box-shadow:0 3px 14px #0004}
+#courtLines{pointer-events:auto;padding:7px 12px;border-radius:8px;background:#0a1114b0;font-size:13px;color:white}
+#courtLines.on{color:var(--lime)}
+#flightSeek{position:absolute;left:0;right:0;top:-8px;margin:0;width:100%;height:16px;accent-color:var(--lime);cursor:pointer}
+#runFlight svg,#stepFlight svg,#backFlight svg{fill:currentColor}
+#slowFlight{margin-left:auto}
+#courtDeck .buttons{font-variant-numeric:tabular-nums;font-size:13px}
+#courtDeck:fullscreen #field,#courtDeck.full #field{aspect-ratio:auto}
+#editFlight,#flightPanel{padding:21px 23px}
+#flightSteps button{gap:7px}
+#flightSteps button b{background:#dfe3e6;color:#4e555a;font:600 12px/21px Arial;width:21px;border-radius:50%}
+#flightSteps button.active b{background:var(--lime);color:#1b2b13}
+#editBody{padding:16px 3px 0}
+#editBody h3{font-size:16px;margin-bottom:5px}
+#editBody .row{margin-top:13px;gap:9px}
+#editBody .btn{font-size:13px;height:36px;padding:0 14px}
+#flightPanel{display:flex;flex-direction:column;min-width:0;gap:16px}
+#flightPanel .sectionTitle{margin-bottom:0}
+#flightPanel select{margin:0}
+#flightStats{display:flex;flex-direction:column;gap:9px}
+.speedLine{display:flex;align-items:baseline;gap:8px}
+.speedLine strong{font:650 clamp(35px,3.4vw,54px)/1.05 "Helvetica Neue",Arial;letter-spacing:-1.6px}
+.speedLine small{font-size:15px;font-weight:550}
+.speedLine span{margin-left:auto;color:#727b82;font-size:13px}
+#mapFrame{background:#f2f5f5;border-radius:13px;overflow:hidden}
+#courtMap{display:block;width:100%}
+.mapCaption{font-size:12px;color:#606b70;text-align:center;padding:0 8px 11px}
+#placement{display:grid;gap:10px;flex:1}
+#flightHelp{color:#505b62;font-size:13px}
+#flightNote{max-width:84%;line-height:1.7}
+#flightReportText{font-size:14px;line-height:1.75}
+#flightPhoto{display:block;width:100%;max-height:36vh;object-fit:contain;background:#14191c;border-radius:11px;margin-bottom:15px}
+#flightPanel .coach{width:100%}
+#courtPage .foot{padding-bottom:24px}
+@media(max-width:1100px){.flightGrid{gap:15px}.bar{gap:26px}nav{gap:23px}#editFlight,#flightPanel{padding:16px}#courtDeck .buttons{gap:14px}}
+@media(max-width:940px){.flightGrid{grid-template-columns:minmax(0,1fr) 316px}#courtDeck .buttons{gap:10px;font-size:12px}.actions{gap:10px}nav{gap:16px}.bar{gap:18px}#courtMeta{max-width:24vw}#editBody .btn{padding:0 9px}}
+@media(max-width:850px){.flightGrid{grid-template-columns:1fr}.flightCol{gap:14px}.bar{gap:0}nav{gap:26px}#mapFrame{max-width:420px;width:100%;margin:auto}#courtDeck .buttons{gap:17px}#flightPanel{gap:14px}#courtMeta{display:none}}
+@media(max-width:640px){#flightSteps button{font-size:12px;gap:4px;padding:7px 2px}#flightSteps button b{width:16px;line-height:16px;font-size:10px}#editBody h3{font-size:15px}#courtDeck .buttons{gap:11px;font-size:12px}
+#field{min-height:0;flex:auto}#zoom{width:84px;height:84px;bottom:7px}
+#courtLines{font-size:11px;padding:4px 8px}#courtPage .heading{margin-bottom:14px}#courtPage .headline{gap:5px}#courtPage .headActions .btn{font-size:0;gap:0}
+#flightNote{max-width:100%}#editFlight,#flightPanel{padding:14px}#flightTime{letter-spacing:-.3px}#editBody{padding:13px 0 0}
+nav{justify-content:space-between;gap:6px}#flightPanel .line b{font-size:15px}#shotLabel{font-size:10px}}
+@media(max-width:400px){#flightSteps button b{display:none}#courtDeck .buttons{gap:8px;font-size:11px}#courtDeck .controls{padding:0 9px}#jumpHit,#jumpEnd{font-size:11px}}
+@media print{#courtPage{display:none!important}}
